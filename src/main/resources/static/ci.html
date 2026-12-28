@@ -27,7 +27,7 @@
 <div class="scroll"><table>
 <thead><tr><th>Choice and why</th><th>Alternative</th><th>What can fail</th></tr></thead>
 <tbody>
-<tr><td><b>Manual trigger:</b> no surprise minutes on a private repository.</td><td>Run on every pull request.</td><td>Nobody runs it and the branch breaks unnoticed. GitHub only offers the Run button once the file is on the default branch.</td></tr>
+<tr><td><b>Manual trigger:</b> it runs only when someone starts it, which keeps costs under control.</td><td>Run on every pull request.</td><td>Nobody runs it and the branch breaks unnoticed. GitHub only offers the Run button once the file is on the default branch.</td></tr>
 <tr><td><b><code>contents: read</code></b>, no persisted credentials, no secrets.</td><td>Default token permissions.</td><td>Actions are pinned to major tags; pinning commit SHAs would be stricter.</td></tr>
 <tr><td><b><code>mvn verify</code></b> runs tests with Testcontainers and packages the jar.</td><td>Service containers declared in the workflow.</td><td>Image pull limits or a slow runner; 15 minute timeout.</td></tr>
 <tr><td><b>Build the image, never push it:</b> proves the Dockerfile works.</td><td>Publish to a registry.</td><td>The image build compiles again, which costs a little time.</td></tr>
@@ -36,7 +36,7 @@
 <pre>mvn --batch-mode verify
 docker compose config --quiet
 docker build --tag orderflow:ci .</pre>
-<h2><a href="https://github.com/nt-r-software/orderflow-phase1-fsrvt/blob/claude/compassionate-clarke-k5e68n/.github/workflows/ci.yml">.github/workflows/ci.yml</a></h2>
+<h2><a href="https://github.com/nt-r-software/orderflow-phase1-fsrvt/blob/main/.github/workflows/ci.yml">.github/workflows/ci.yml</a></h2>
 <pre data-source=".github/workflows/ci.yml"></pre>
 </main>
 <script src="source.js"></script>

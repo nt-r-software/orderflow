@@ -1,6 +1,6 @@
 # OrderFlow 0.1
 
-A small private learning MVP: a clothing shop with a catalogue, inventory and **fictitious** orders.
+A small learning MVP: a clothing shop with a catalogue, inventory and **fictitious** orders.
 Java 21, Spring Boot 4.2, Maven, PostgreSQL 17, Apache Kafka 4.2 (KRaft). Everything runs locally:
 no cloud, payments, secrets or external services at runtime.
 

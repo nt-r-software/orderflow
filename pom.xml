@@ -12,7 +12,7 @@
   <groupId>dev.orderflow</groupId>
   <artifactId>orderflow</artifactId>
   <version>0.1.0</version>
-  <description>Private learning MVP: modular monolith for a small clothing shop.</description>
+  <description>Learning MVP: modular monolith for a small clothing shop.</description>
   <properties>
     <java.version>21</java.version>
   </properties>

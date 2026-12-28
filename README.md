@@ -97,3 +97,7 @@ read-only permissions. It has **not** been run. It never publishes an image.
 
 No authentication, payments, order cancellation, stock expiry, dead-letter replay or data retention.
 The database uses `trust` authentication and all ports are bound to `127.0.0.1`: local use only.
+
+## License
+
+[MIT](LICENSE)

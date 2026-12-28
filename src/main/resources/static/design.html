@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OrderFlow · Design decisions</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header><div><strong>OrderFlow 0.1</strong>
+<nav><a href="index.html">Demo</a><a href="design.html">How it works / Design decisions</a><a href="ci.html">CI Pipeline</a></nav></div></header>
+<script>document.querySelector('nav a[href="'+(location.pathname.split('/').pop()||'index.html')+'"]').setAttribute('aria-current','page')</script>
+<main>
+<h1>How it works</h1>
+<p>One Spring Boot application (a modular monolith), one PostgreSQL database, one Kafka broker.</p>
+<div class="scroll">
+<svg viewBox="0 0 760 330" width="760" role="img" aria-label="Browser calls the order API; one database transaction reserves stock, stores the order and the outbox event; a relay publishes to Kafka; an idempotent consumer writes a picking ticket.">
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="box" x="10" y="40" width="130" height="50" rx="8"/><text x="28" y="70">Browser UI</text>
+<rect class="box" x="220" y="40" width="160" height="50" rx="8"/><text x="240" y="62">orders</text><text x="240" y="80">REST + OrderService</text>
+<path class="arrow" d="M140 65H218"/><text x="142" y="55">POST + key</text>
+<rect class="tx" x="200" y="130" width="540" height="80" rx="10"/><text x="212" y="126">PostgreSQL: ONE transaction</text>
+<rect class="box" x="215" y="145" width="150" height="48" rx="8"/><text x="240" y="174">orders + lines</text>
+<rect class="box" x="385" y="145" width="150" height="48" rx="8"/><text x="408" y="174">stock reserve</text>
+<rect class="box" x="575" y="145" width="150" height="48" rx="8"/><text x="625" y="174">outbox</text>
+<path class="arrow" d="M300 90V143"/><path class="arrow" d="M340 90L450 143"/><path class="arrow" d="M380 70L630 143"/>
+<rect class="box" x="575" y="260" width="150" height="50" rx="8"/><text x="605" y="290">OutboxRelay</text>
+<path class="arrow" d="M650 193V258"/><text x="658" y="235">poll 1 s</text>
+<rect class="box" x="385" y="260" width="140" height="50" rx="8"/><text x="432" y="290">Kafka</text>
+<path class="arrow" d="M575 285H527"/>
+<rect class="box" x="130" y="260" width="190" height="50" rx="8"/><text x="145" y="282">fulfilment consumer</text><text x="145" y="300">dedup + picking ticket</text>
+<path class="arrow" d="M385 285H322"/>
+</svg></div>
+<p class="muted">On a narrow screen, swipe the diagram sideways.</p>
+<p class="muted">Packages: <code>catalog</code>, <code>inventory</code>, <code>orders</code>, <code>outbox</code>, <code>fulfilment</code>, <code>web</code>. The boundaries are a convention; no tool enforces them yet.</p>
+
+<h2>Decisions</h2>
+<div class="scroll"><table>
+<thead><tr><th>Decision and why</th><th>Alternatives</th><th>What can fail</th></tr></thead>
+<tbody>
+<tr><td><b>Modular monolith.</b> One deployable, local transactions, small enough to understand.</td><td>Microservices per module: network failures, sagas and more operations with no current benefit.</td><td>One crash takes everything down; modules can erode without enforcement.</td></tr>
+<tr><td><b>Conditional UPDATE to reserve stock.</b> Check and decrement are one statement; SKUs are locked in sorted order to avoid deadlocks.</td><td><code>SELECT … FOR UPDATE</code>; optimistic version column with retries; a reservation service with expiry.</td><td>A very popular SKU serialises its buyers. Reservations never expire because there is no payment step.</td></tr>
+<tr><td><b>Idempotency-Key, unique in the database.</b> A retry returns the first result; the same key with a different body is a 422.</td><td>In-memory or Redis cache: lost on restart or not atomic with the order.</td><td>Keys are global and kept forever. Rejected orders do not consume the key, so a retry is re-evaluated.</td></tr>
+<tr><td><b>Transactional outbox.</b> Order and event commit together or not at all.</td><td>Publish inside the request (dual write: lost or phantom events); change data capture with Debezium.</td><td>Delivery is at-least-once and delayed up to the poll interval. Kafka down: events accumulate. The outbox is never purged.</td></tr>
+<tr><td><b>Idempotent consumer.</b> The processed-event marker commits with the side effect.</td><td>Kafka transactions: do not cover the database write by themselves.</td><td>After 3 retries a record goes to the <code>-dlt</code> topic (also during a long database outage). Nothing replays it automatically.</td></tr>
+<tr><td><b>Plain SQL with JdbcClient.</b> The locking behaviour is visible.</td><td>JPA/Hibernate.</td><td>More hand-written mapping.</td></tr>
+<tr><td><b>Static HTML and JavaScript.</b> No build chain.</td><td>React or a server template engine.</td><td>Would not scale to a large UI.</td></tr>
+</tbody></table></div>
+
+<h2>Real code</h2>
+<p class="muted">Loaded from the running build, so it matches what you are testing. GitHub links need access to the private repository.</p>
+<h3><a href="https://github.com/nt-r-software/orderflow-phase1-fsrvt/blob/claude/compassionate-clarke-k5e68n/src/main/java/dev/orderflow/orders/OrderService.java">OrderService.place</a></h3>
+<pre data-source="src/main/java/dev/orderflow/orders/OrderService.java" data-snippet="place"></pre>
+<h3><a href="https://github.com/nt-r-software/orderflow-phase1-fsrvt/blob/claude/compassionate-clarke-k5e68n/src/main/java/dev/orderflow/inventory/Inventory.java">Inventory.reserve</a></h3>
+<pre data-source="src/main/java/dev/orderflow/inventory/Inventory.java" data-snippet="reserve"></pre>
+<h3><a href="https://github.com/nt-r-software/orderflow-phase1-fsrvt/blob/claude/compassionate-clarke-k5e68n/src/main/java/dev/orderflow/outbox/OutboxRelay.java">OutboxRelay.publishPending</a></h3>
+<pre data-source="src/main/java/dev/orderflow/outbox/OutboxRelay.java" data-snippet="relay"></pre>
+<h3><a href="https://github.com/nt-r-software/orderflow-phase1-fsrvt/blob/claude/compassionate-clarke-k5e68n/src/main/java/dev/orderflow/fulfilment/OrderPlacedConsumer.java">OrderPlacedConsumer</a></h3>
+<pre data-source="src/main/java/dev/orderflow/fulfilment/OrderPlacedConsumer.java" data-snippet="consume"></pre>
+
+<h2>Not built yet: a possible evolution</h2>
+<ol>
+<li><b>Observability:</b> metrics for outbox age and dead letters, structured logs, OpenTelemetry traces. Do this first.</li>
+<li><b>Hardening:</b> authentication, rate limits, outbox and key retention, dead-letter replay.</li>
+<li><b>Kubernetes:</b> readiness and liveness probes, several replicas (<code>SKIP LOCKED</code> already tolerates that for the relay).</li>
+<li><b>AWS with Terraform:</b> ECS or EKS, RDS for PostgreSQL, MSK, secrets manager. Costs money; needs its own decision.</li>
+<li><b>Split a service</b> only when a module needs independent scaling or ownership; fulfilment is the natural first one.</li>
+</ol>
+</main>
+<script src="source.js"></script>
+</body>
+</html>
